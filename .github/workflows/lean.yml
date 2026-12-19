@@ -1,0 +1,37 @@
+name: Lean verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      LEAN_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          auto-config: false
+          use-github-cache: false
+          use-mathlib-cache: false
+      - name: Prepare the pinned finite entropy sources
+        run: python3 prepare.py
+      - name: Fetch the pinned Mathlib cache
+        run: lake exe cache get
+      - name: Build all proofs from source
+        run: lake build --wfail
+      - name: Report the axioms of the main theorems
+        run: lake env lean -DwarningAsError=true Audit.lean
+      - name: Replay declarations and enforce the axiom allowlist
+        run: ./replay.sh
